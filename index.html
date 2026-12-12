@@ -1,66 +1,134 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-    <meta charset="UTF-8">
-    <title>Chat Ingeniería Informática</title>
-    <style>
-        body { font-family: Arial, sans-serif; background: #f4f4f9; padding: 20px; }
-        #chat-container { max-width: 600px; margin: auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
-        #messages { height: 350px; overflow-y: auto; border: 1px solid #ddd; padding: 10px; margin-bottom: 15px; border-radius: 4px; }
-        .message { margin-bottom: 10px; line-height: 1.4; }
-        .user { text-align: right; color: #0066cc; }
-        .bot { text-align: left; color: #333; }
-        input[type="text"] { width: 78%; padding: 10px; border: 1px solid #ddd; border-radius: 4px; }
-        button { width: 18%; padding: 10px; background: #0066cc; color: white; border: none; border-radius: 4px; cursor: pointer; }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Asistente Virtual - Ingeniería Informática</title>
+  <style>
+    :root { --primary: #1e3a8a; --accent: #2563eb; --bg: #f1f5f9; }
+    body { font-family: system-ui, sans-serif; background: var(--bg); margin: 0; display: flex; justify-content: center; align-items: center; height: 100vh; }
+    .chat-container { width: 100%; max-width: 450px; height: 90vh; background: #fff; border-radius: 16px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); display: flex; flex-direction: column; overflow: hidden; }
+    .header { background: var(--primary); color: #fff; padding: 16px; font-weight: bold; display: flex; align-items: center; gap: 10px; }
+    .messages { flex: 1; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+    .msg { max-width: 80%; padding: 10px 14px; border-radius: 12px; font-size: 0.95rem; line-height: 1.4; }
+    .bot { background: #e2e8f0; color: #0f172a; align-self: flex-start; border-bottom-left-radius: 2px; }
+    .user { background: var(--accent); color: #fff; align-self: flex-end; border-bottom-right-radius: 2px; }
+    .quick-btns { padding: 8px 12px; display: flex; gap: 6px; overflow-x: auto; background: #f8fafc; border-top: 1px solid #e2e8f0; }
+    .quick-btns button { background: #fff; border: 1px solid var(--accent); color: var(--accent); border-radius: 20px; padding: 6px 12px; font-size: 0.8rem; cursor: pointer; white-space: nowrap; }
+    .quick-btns button:hover { background: var(--accent); color: #fff; }
+    .input-area { display: flex; padding: 12px; border-top: 1px solid #e2e8f0; gap: 8px; }
+    input { flex: 1; padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 24px; outline: none; }
+    button.send { background: var(--primary); color: #fff; border: none; border-radius: 50%; width: 42px; height: 42px; cursor: pointer; font-weight: bold; }
+  </style>
 </head>
 <body>
 
-    <div id="chat-container">
-        <h3>Chatbot Ingeniería Informática</h3>
-        <div id="messages"></div>
-        <input type="text" id="userInput" placeholder="Escribe tu consulta..." onkeypress="handleKeyPress(event)">
-        <button onclick="sendMessage()">Enviar</button>
-    </div>
+<div class="chat-container">
+  <div class="header">🎓 InfoCarrera | Ingeniería Informática</div>
+  
+  <div class="messages" id="messages">
+    <div class="msg bot">¡Hola! Soy el asistente oficial de Ingeniería Informática. Pregúntame sobre duración, Técnico Superior, horarios o modalidades.</div>
+  </div>
 
-    <script>
-        async function sendMessage() {
-            const inputField = document.getElementById('userInput');
-            const messagesDiv = document.getElementById('messages');
-            const text = inputField.value.trim();
+  <!-- Botones rápidos (NO gastan cuota de API) -->
+  <div class="quick-btns">
+    <button onclick="respuestaRapida('duracion')">⏳ Duración</button>
+    <button onclick="respuestaRapida('tecnico')">📜 Técnico Superior</button>
+    <button onclick="respuestaRapida('horarios')">🕒 Horarios</button>
+  </div>
 
-            if (!text) return;
+  <div class="input-area">
+    <input type="text" id="userInput" placeholder="Escribe tu consulta aquí..." onkeypress="if(event.key==='Enter') enviarMensaje()">
+    <button class="send" onclick="enviarMensaje()">➤</button>
+  </div>
+</div>
 
-            // Mostrar mensaje del usuario
-            messagesDiv.innerHTML += `<div class="message user"><b>Tú:</b> ${text}</div>`;
-            inputField.value = '';
-            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+<script>
+  // 1. CONFIGURACIÓN DE TU API (Restríngela por HTTP Referrer en Google Cloud)
+  const GEMINI_API_KEY = "AIzaSyCmxnyNcRQEDh92gKvy3DVWoqPUrzJ4WCA"; 
+  const MODELO = "gemini-2.5-flash"; // Modelo rápido y con mayor cuota gratuita
 
-            try {
-                // Reemplaza esta URL con tu endpoint de n8n / ngrok
-                const response = await fetch('http://localhost:5678/webhook/chat-carrera', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ message: text })
-                });
+  // 2. BASE DE CONOCIMIENTO (Edita aquí todos tus parámetros)
+  const PARAMETROS_CARRERA = `
+    - Carrera: Ingeniería Informática.
+    - Duración Licenciatura/Ingeniería: 9 semestres.
+    - Salida intermedia: Contamos con Técnico Superior en 6 semestres.
+    - Horarios: Contamos con horarios accesibles (mañana y tarde/noche según semestre).
+    - Áreas de formación: Desarrollo de software, redes, bases de datos, inteligencia artificial y ciberseguridad.
+    - Modalidad: Presencial con laboratorios equipados.
+  `;
 
-                const data = await response.json();
-                const botReply = data.response || data.message || data.output || JSON.stringify(data);
+  // 3. RESPUESTAS INSTANTÁNEAS LOCALES (Ahorran 100% de API en clics frecuentes)
+  const RESPUESTAS_LOCALES = {
+    duracion: "La carrera de Ingeniería Informática tiene una duración total de 9 semestres.",
+    tecnico: "Contamos con titulación intermedia de Técnico Superior al completar los primeros 6 semestres.",
+    horarios: "Disponemos de horarios accesibles diseñados para adaptarse a los estudiantes."
+  };
 
-                // Mostrar respuesta del bot
-                messagesDiv.innerHTML += `<div class="message bot"><b>Bot:</b> ${botReply}</div>`;
-            } catch (error) {
-                messagesDiv.innerHTML += `<div class="message bot" style="color:red;"><b>Error:</b> No se pudo conectar con el servidor.</div>`;
-            }
+  const SYSTEM_PROMPT = `
+    Eres el asistente virtual promocional de la carrera de Ingeniería Informática.
+    Tu objetivo es informar y motivar a los postulantes de forma amable, entusiasta y breve.
+    REGLA ESTRICTA: Responde ÚNICAMENTE utilizando la siguiente información oficial:
+    ${PARAMETROS_CARRERA}
+    
+    Si el usuario pregunta algo que NO está en la información oficial (por ejemplo: costos exactos no listados, otras carreras, política o temas generales), responde amablemente: "Por el momento solo cuento con información académica sobre nuestra carrera de Ingeniería Informática. Te invito a visitar nuestra dirección de carrera para detalles administrativos."
+    No inventes datos bajo ninguna circunstancia.
+  `;
 
-            messagesDiv.scrollTop = messagesDiv.scrollHeight;
-        }
+  function agregarBurbuja(texto, clase) {
+    const div = document.createElement("div");
+    div.className = `msg ${clase}`;
+    div.textContent = texto;
+    const box = document.getElementById("messages");
+    box.appendChild(div);
+    box.scrollTop = box.scrollHeight;
+    return div;
+  }
 
-        function handleKeyPress(event) {
-            if (event.key === 'Enter') {
-                sendMessage();
-            }
-        }
-    </script>
+  function respuestaRapida(clave) {
+    const textosUsuario = { duracion: "¿Cuánto dura la carrera?", tecnico: "¿Tienen Técnico Superior?", horarios: "¿Cómo son los horarios?" };
+    agregarBurbuja(textosUsuario[clave], "user");
+    setTimeout(() => agregarBurbuja(RESPUESTAS_LOCALES[clave], "bot"), 200);
+  }
+
+  async function enviarMensaje() {
+    const input = document.getElementById("userInput");
+    const pregunta = input.value.trim();
+    if (!pregunta) return;
+
+    agregarBurbuja(pregunta, "user");
+    input.value = "";
+    const loadingMsg = agregarBurbuja("Escribiendo...", "bot");
+
+    try {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${MODELO}:generateContent?key=${GEMINI_API_KEY}`;
+      
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+          contents: [{ role: "user", parts: [{ text: pregunta }] }],
+          generationConfig: {
+            temperature: 0.1, // Baja creatividad para evitar que invente datos
+            maxOutputTokens: 250
+          }
+        })
+      });
+
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+      const data = await response.json();
+      const respuestaIA = data.candidates[0].content.parts[0].text;
+      loadingMsg.textContent = respuestaIA;
+
+    } catch (error) {
+      // 4. FALLBACK AUTOMÁTICO SI SE SATURA LA API (Error 429 / 503)
+      console.error("Fallo de API:", error);
+      loadingMsg.textContent = "Nuestros servidores están recibiendo muchas consultas ahora mismo, pero aquí tienes el resumen: Ingeniería Informática dura 9 semestres y cuenta con Técnico Superior en 6 semestres en horarios accesibles.";
+    }
+  }
+</script>
+
 </body>
 </html>
